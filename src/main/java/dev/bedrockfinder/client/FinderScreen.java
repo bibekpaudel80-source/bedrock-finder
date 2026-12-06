@@ -7,10 +7,12 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
 
-/** Main GUI: 6x6 pattern grid, seed box, Search / Clear. */
+/** Main GUI: 6x6 pattern grid, seed box, Search / Clear / Read blocks. */
 public final class FinderScreen extends Screen {
     // Radius 12,500 = a 25,000 x 25,000 square centred on the player.
     static final int RADIUS = 12_500;
@@ -24,7 +26,7 @@ public final class FinderScreen extends Screen {
 
     private EditBox seedBox;
     private Button layerButton, modeButton;
-    private String error = "";
+    private String error = "", note = "";
     private int gx, gy;
 
     public FinderScreen() { super(Component.literal("Bedrock Finder")); }
@@ -64,7 +66,10 @@ public final class FinderScreen extends Screen {
         addRenderableWidget(Button.builder(Component.literal("Clear grid"), b -> {
             java.util.Arrays.fill(selected, false);
             error = "";
+            note = "";
         }).bounds(bx, gy + 132, bw, 20).build());
+        addRenderableWidget(Button.builder(Component.literal("Read blocks under me"), b -> readFromWorld())
+                .bounds(bx, gy + 156, bw, 20).build());
         refreshLabels();
     }
 
@@ -73,8 +78,30 @@ public final class FinderScreen extends Screen {
         modeButton.setMessage(Component.literal(exact ? "Empty = no bedrock" : "Empty = don't care"));
     }
 
+    /** Fills the grid from the real blocks at the chosen layer in the 6x6 area around the player. */
+    private void readFromWorld() {
+        error = ""; note = "";
+        var mc = minecraft;
+        if (mc.player == null || mc.level == null) { error = "Join a world first."; return; }
+        int ox = (int) Math.floor(mc.player.getX()) - 3;   // north-west corner of the 6x6 area
+        int oz = (int) Math.floor(mc.player.getZ()) - 3;
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        int missing = 0;
+        for (int r = 0; r < 6; r++) {
+            for (int c = 0; c < 6; c++) {
+                int x = ox + c, z = oz + r;
+                if (!mc.level.hasChunk(x >> 4, z >> 4)) missing++;
+                selected[r * 6 + c] = mc.level.getBlockState(pos.set(x, layerY, z)).is(Blocks.BEDROCK);
+            }
+        }
+        exact = true;
+        refreshLabels();
+        if (missing > 0) error = "Some blocks are not loaded yet - move closer and try again.";
+        else note = "Grid filled from the real blocks at Y=" + layerY + " around you (north up, east right).";
+    }
+
     private void startSearch() {
-        error = "";
+        error = ""; note = "";
         var mc = minecraft;
         if (mc.player == null || mc.level == null) { error = "Join a world first."; return; }
         if (!mc.level.dimension().equals(Level.OVERWORLD)) { error = "Bedrock Finder only supports the Overworld."; return; }
@@ -120,8 +147,9 @@ public final class FinderScreen extends Screen {
         int n = 0; for (boolean b : selected) if (b) n++;
         g.text(font, Component.literal("Selected: " + n + " / 36"), ix, gy + 40, Ui.TEXT);
 
-        int ey = gy + GRID + 12;
+        int ey = gy + 184;
         if (!error.isEmpty()) g.centeredText(font, Component.literal(error), cx, ey, Ui.RED);
+        else if (!note.isEmpty()) g.centeredText(font, Component.literal(note), cx, ey, Ui.GREEN);
         g.centeredText(font, Component.literal("The seed must belong to this server's world. Custom world generation, "
                 + "datapacks or modded terrain make predictions invalid."), cx, height - 22, Ui.DIM);
         g.centeredText(font, Component.literal("Client-side only: no commands, no server data, other players are never queried."),

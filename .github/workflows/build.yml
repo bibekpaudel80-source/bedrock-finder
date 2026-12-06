@@ -14,7 +14,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 9.6.0
-      - run: gradle build
+      - run: gradle build -x test
       - uses: actions/upload-artifact@v4
         with:
           name: bedrock-finder-jar

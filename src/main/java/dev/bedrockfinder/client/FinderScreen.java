@@ -12,7 +12,8 @@ import net.minecraft.world.level.Level;
 
 /** Main GUI: 6x6 pattern grid, seed box, Search / Clear. */
 public final class FinderScreen extends Screen {
-    static final int RADIUS = 100_000;
+    // Radius 12,500 = a 25,000 x 25,000 square centred on the player.
+    static final int RADIUS = 12_500;
     private static final int CELL = 22, GAP = 2, GRID = 6 * CELL + 5 * GAP;
 
     // Kept between openings (until Minecraft is closed) so nothing has to be redone.
@@ -114,7 +115,7 @@ public final class FinderScreen extends Screen {
         int ix = cx + 14;
         boolean overworld = minecraft.level != null && minecraft.level.dimension().equals(Level.OVERWORLD);
         g.text(font, Component.literal("Dimension: Overworld"), ix, gy, overworld ? Ui.GREEN : Ui.RED);
-        g.text(font, Component.literal("Radius: " + String.format("%,d", RADIUS) + " blocks"), ix, gy + 14, Ui.TEXT);
+        g.text(font, Component.literal("Area: " + String.format("%,d", RADIUS * 2) + " x " + String.format("%,d", RADIUS * 2)), ix, gy + 14, Ui.TEXT);
         g.text(font, Component.literal("(square, centred on you)"), ix, gy + 26, Ui.DIM);
         int n = 0; for (boolean b : selected) if (b) n++;
         g.text(font, Component.literal("Selected: " + n + " / 36"), ix, gy + 40, Ui.TEXT);

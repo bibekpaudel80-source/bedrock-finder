@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "bedrockfinder",
+  "version": "${version}",
+  "name": "Bedrock Finder",
+  "description": "Client-side tool: find where a 6x6 Overworld bedrock-floor pattern occurs for a given world seed.",
+  "authors": ["Bedrock Finder"],
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["dev.bedrockfinder.client.BedrockFinderClient"]
+  },
+  "depends": {
+    "fabricloader": ">=0.19.5",
+    "minecraft": "~26.3",
+    "java": ">=25",
+    "fabric-api": "*"
+  }
+}

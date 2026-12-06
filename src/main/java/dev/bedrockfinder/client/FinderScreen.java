@@ -7,7 +7,6 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.Level;
 
@@ -16,7 +15,7 @@ public final class FinderScreen extends Screen {
     static final int RADIUS = 100_000;
     private static final int CELL = 22, GAP = 2, GRID = 6 * CELL + 5 * GAP;
 
-    // Kept between openings so the player does not have to retype everything.
+    // Kept between openings (until Minecraft is closed) so nothing has to be redone.
     private static final boolean[] selected = new boolean[36];
     private static String seedText = "";
     private static int layerY = -60;
@@ -24,7 +23,7 @@ public final class FinderScreen extends Screen {
 
     private EditBox seedBox;
     private Button layerButton, modeButton;
-    private String error = "", note = "";
+    private String error = "";
     private int gx, gy;
 
     public FinderScreen() { super(Component.literal("Bedrock Finder")); }
@@ -40,6 +39,15 @@ public final class FinderScreen extends Screen {
         seedBox.setValue(seedText);
         seedBox.setResponder(s -> seedText = s);
         addRenderableWidget(seedBox);
+
+        // Each grid square is a real button, so clicks use the normal widget path.
+        for (int r = 0; r < 6; r++) {
+            for (int c = 0; c < 6; c++) {
+                final int idx = r * 6 + c;
+                addRenderableWidget(Button.builder(Component.empty(), b -> selected[idx] = !selected[idx])
+                        .bounds(gx + c * (CELL + GAP), gy + r * (CELL + GAP), CELL, CELL).build());
+            }
+        }
 
         int bx = cx + 14, bw = 150;
         layerButton = addRenderableWidget(Button.builder(Component.empty(), b -> {
@@ -65,7 +73,7 @@ public final class FinderScreen extends Screen {
     }
 
     private void startSearch() {
-        error = ""; note = "";
+        error = "";
         var mc = minecraft;
         if (mc.player == null || mc.level == null) { error = "Join a world first."; return; }
         if (!mc.level.dimension().equals(Level.OVERWORLD)) { error = "Bedrock Finder only supports the Overworld."; return; }
@@ -90,36 +98,18 @@ public final class FinderScreen extends Screen {
     }
 
     @Override
-    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        if (super.mouseClicked(event, doubleClick)) return true;
-        if (event.button() == 0) {
-            double mx = event.x() - gx, my = event.y() - gy;
-            if (mx >= 0 && my >= 0 && mx < GRID && my < GRID) {
-                int c = (int) (mx / (CELL + GAP)), r = (int) (my / (CELL + GAP));
-                if (mx - c * (CELL + GAP) < CELL && my - r * (CELL + GAP) < CELL && c < 6 && r < 6) {
-                    selected[r * 6 + c] = !selected[r * 6 + c];
-                    return true;
-                }
-            }
-        }
-        return false;
-    }
-
-    @Override
     public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partial) {
         g.fill(0, 0, width, height, Ui.BG);
-        super.extractRenderState(g, mouseX, mouseY, partial);
+        super.extractRenderState(g, mouseX, mouseY, partial);   // draws all buttons, incl. the grid squares
         int cx = width / 2;
         g.centeredText(font, Component.literal("Bedrock Finder"), cx, 14, Ui.TEXT);
         g.centeredText(font, Component.literal("Click squares to mark bedrock (top view: north up, east right)"), cx, 26, Ui.DIM);
 
+        // Bedrock icon on top of every selected square.
         for (int r = 0; r < 6; r++)
-            for (int c = 0; c < 6; c++) {
-                int x = gx + c * (CELL + GAP), y = gy + r * (CELL + GAP);
-                boolean hover = mouseX >= x && mouseX < x + CELL && mouseY >= y && mouseY < y + CELL;
-                Ui.box(g, x, y, CELL, CELL, Ui.PANEL, hover ? Ui.ACCENT : Ui.BORDER);
-                if (selected[r * 6 + c]) Ui.bedrockIcon(g, x + 2, y + 2, CELL - 4);
-            }
+            for (int c = 0; c < 6; c++)
+                if (selected[r * 6 + c])
+                    Ui.bedrockIcon(g, gx + c * (CELL + GAP) + 2, gy + r * (CELL + GAP) + 2, CELL - 4);
 
         int ix = cx + 14;
         boolean overworld = minecraft.level != null && minecraft.level.dimension().equals(Level.OVERWORLD);
